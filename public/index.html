@@ -9,58 +9,67 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px Arial,sans-serif}
 header{padding:22px 5%;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
-h1{font-size:21px;margin:0}h2{font-size:18px;margin-top:0}
+h1{font-size:21px;margin:0}h2{font-size:18px;margin-top:0}h3{font-size:15px}
 small,.muted{color:var(--muted)}
-main{max-width:1250px;margin:30px auto;padding:0 20px;display:grid;grid-template-columns:320px 1fr;gap:22px}
-.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+main{max-width:1400px;margin:30px auto;padding:0 20px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
 input,textarea{width:100%;background:#0c1427;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:12px;margin:7px 0 15px;font:inherit}
-textarea{min-height:260px;resize:vertical;line-height:1.6}
+textarea{min-height:130px;resize:vertical;line-height:1.55}
 label{font-size:13px;color:#c4cee0}
-button{border:0;border-radius:8px;padding:11px 15px;background:var(--accent);color:white;font-weight:bold;cursor:pointer}
-button.secondary{background:#27344d}button.danger{background:#8e3545}
-button:disabled{opacity:.5;cursor:not-allowed}
+button{border:0;border-radius:8px;padding:10px 14px;background:var(--accent);color:white;font-weight:bold;cursor:pointer}
+button.secondary{background:#27344d}button.danger{background:#8e3545}button:disabled{opacity:.5;cursor:not-allowed}
 .project{padding:13px;border:1px solid var(--line);border-radius:9px;margin-top:10px;cursor:pointer}
 .project.active{border-color:var(--accent);background:#1b2340}
 .project strong,.project small{display:block;overflow-wrap:anywhere}
 .project small{margin-top:6px}
-.actions{display:flex;gap:9px;flex-wrap:wrap}
-#message{margin-top:12px;color:#a9e5c0;min-height:20px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin:20px 0}
+.scene{border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0;background:#10192c}
+.scene-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.scene-top strong{font-size:14px}
+.scene-actions{display:flex;gap:6px}
+.scene-actions button{padding:7px 10px;font-size:12px}
+.scene-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.scene textarea{min-height:95px}
+.scene .short{min-height:65px}
 .empty{color:var(--muted);padding:25px 0}
-@media(max-width:750px){main{grid-template-columns:1fr}header{padding:18px}}
+#message{margin-top:12px;color:#a9e5c0;min-height:20px}
+.stats{display:flex;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+@media(max-width:850px){main{grid-template-columns:1fr}}
+@media(max-width:600px){.scene-grid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
 <header>
-  <div>
-    <h1>Chronicle AI</h1>
-    <small>Video Production Workspace</small>
-  </div>
+  <div><h1>Chronicle AI</h1><small>Video Production Workspace</small></div>
   <small id="status">Connecting...</small>
 </header>
 
 <main>
-  <aside class="panel">
-    <h2>Projects</h2>
-    <form id="newForm">
-      <label for="newTitle">Project title</label>
-      <input id="newTitle" maxlength="100" placeholder="Enter project title" required>
-      <label for="newTopic">Project topic</label>
-      <textarea id="newTopic" maxlength="500" style="min-height:90px" placeholder="What is this video about?"></textarea>
-      <button type="submit">+ Create project</button>
-    </form>
-    <div id="projects"><p class="empty">Loading projects...</p></div>
-  </aside>
+<aside class="panel">
+  <h2>Projects</h2>
+  <form id="newForm">
+    <label for="newTitle">Project title</label>
+    <input id="newTitle" maxlength="100" placeholder="Project title" required>
+    <label for="newTopic">Project topic</label>
+    <textarea id="newTopic" maxlength="500" style="min-height:85px" placeholder="What is this video about?"></textarea>
+    <button type="submit">+ Create project</button>
+  </form>
+  <hr>
+  <div id="projects"><p class="empty">Loading projects...</p></div>
+</aside>
 
-  <section class="panel">
-    <h2>Project Workspace</h2>
-    <div id="workspace" class="empty">Create or select a project to get started.</div>
-  </section>
+<section class="panel">
+  <div id="workspace" class="empty">Create or select a project to get started.</div>
+</section>
 </main>
 
 <script>
 const $ = id => document.getElementById(id);
 let projects = [];
 let selectedId = null;
+let workingScenes = [];
 
 async function api(url, options = {}) {
   const response = await fetch(url, {
@@ -72,19 +81,28 @@ async function api(url, options = {}) {
   return data;
 }
 
-function message(text, error = false) {
-  $("message").textContent = text;
-  $("message").style.color = error ? "#ff9caa" : "#a9e5c0";
+function notify(text, error = false) {
+  const el = $("message");
+  if (!el) return;
+  el.textContent = text;
+  el.style.color = error ? "#ff9caa" : "#a9e5c0";
+}
+
+function escapeHtml(value) {
+  return String(value ?? "").replace(/[&<>"']/g, c => ({
+    "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
+  })[c]);
 }
 
 function renderProjects() {
   const container = $("projects");
+  container.innerHTML = "";
+
   if (!projects.length) {
     container.innerHTML = '<p class="empty">No projects yet.</p>';
     return;
   }
 
-  container.innerHTML = "";
   projects.forEach(project => {
     const item = document.createElement("div");
     item.className = "project" + (project.id === selectedId ? " active" : "");
@@ -98,38 +116,198 @@ function renderProjects() {
   });
 }
 
+function selectedProject() {
+  return projects.find(p => p.id === selectedId);
+}
+
+function makeId() {
+  return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random();
+}
+
+function estimateDuration(text) {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(4, Math.ceil(words / 2.4));
+}
+
+function splitScript(script) {
+  const sentences = script.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [];
+  const clean = sentences.map(s => s.trim()).filter(Boolean);
+  const groups = [];
+
+  for (let i = 0; i < clean.length; i += 2) {
+    groups.push(clean.slice(i, i + 2).join(" "));
+  }
+
+  return groups.map((narration, index) => ({
+    id: makeId(),
+    narration,
+    visual: "Plan the visuals for this narration: " + narration,
+    onScreenText: "",
+    duration: estimateDuration(narration)
+  }));
+}
+
+function sceneField(label, key, value, isShort = false) {
+  const wrapper = document.createElement("div");
+  const lab = document.createElement("label");
+  lab.textContent = label;
+  const area = document.createElement("textarea");
+  area.className = isShort ? "short" : "";
+  area.value = value ?? "";
+  area.addEventListener("input", () => {
+    const scene = workingScenes.find(s => s.id === wrapper.dataset.sceneId);
+    if (scene) scene[key] = area.value;
+  });
+  wrapper.append(lab, area);
+  return wrapper;
+}
+
+function renderScenes() {
+  const container = $("sceneList");
+  container.innerHTML = "";
+
+  if (!workingScenes.length) {
+    container.innerHTML = '<p class="empty">No scenes yet. Generate a breakdown from your script or add a scene manually.</p>';
+  }
+
+  workingScenes.forEach((scene, index) => {
+    const card = document.createElement("article");
+    card.className = "scene";
+
+    const top = document.createElement("div");
+    top.className = "scene-top";
+
+    const heading = document.createElement("strong");
+    heading.textContent = "SCENE " + String(index + 1).padStart(2, "0");
+
+    const controls = document.createElement("div");
+    controls.className = "scene-actions";
+
+    function actionButton(text, title, callback, disabled = false) {
+      const button = document.createElement("button");
+      button.className = "secondary";
+      button.textContent = text;
+      button.title = title;
+      button.disabled = disabled;
+      button.addEventListener("click", callback);
+      controls.appendChild(button);
+    }
+
+    actionButton("↑", "Move scene up", () => moveScene(index, -1), index === 0);
+    actionButton("↓", "Move scene down", () => moveScene(index, 1), index === workingScenes.length - 1);
+    actionButton("Delete", "Delete scene", () => {
+      if (confirm("Delete this scene?")) {
+        workingScenes.splice(index, 1);
+        renderScenes();
+      }
+    });
+
+    top.append(heading, controls);
+
+    const grid = document.createElement("div");
+    grid.className = "scene-grid";
+
+    const narration = sceneField("Narration / voiceover", "narration", scene.narration);
+    const visual = sceneField("Visual direction", "visual", scene.visual);
+    const screenText = sceneField("On-screen text", "onScreenText", scene.onScreenText, true);
+    const durationWrap = document.createElement("div");
+    const durationLabel = document.createElement("label");
+    durationLabel.textContent = "Duration (seconds)";
+    const duration = document.createElement("input");
+    duration.type = "number";
+    duration.min = "1";
+    duration.max = "600";
+    duration.value = scene.duration;
+    duration.addEventListener("input", () => {
+      scene.duration = Math.max(1, Math.min(600, Number(duration.value) || 1));
+    });
+    durationWrap.append(durationLabel, duration);
+
+    [narration, visual, screenText, durationWrap].forEach(field => {
+      field.dataset.sceneId = scene.id;
+      grid.appendChild(field);
+    });
+
+    card.append(top, grid);
+    container.appendChild(card);
+  });
+
+  const total = workingScenes.reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
+  $("sceneStats").textContent = `${workingScenes.length} scenes • ${total} seconds total`;
+}
+
+function moveScene(index, direction) {
+  const target = index + direction;
+  if (target < 0 || target >= workingScenes.length) return;
+  [workingScenes[index], workingScenes[target]] = [workingScenes[target], workingScenes[index]];
+  renderScenes();
+}
+
 function renderWorkspace() {
-  const project = projects.find(p => p.id === selectedId);
+  const project = selectedProject();
   if (!project) {
     $("workspace").className = "empty";
     $("workspace").textContent = "Create or select a project to get started.";
     return;
   }
 
+  workingScenes = JSON.parse(JSON.stringify(project.scenes || []));
   $("workspace").className = "";
   $("workspace").innerHTML = `
+    <h2>Project Details</h2>
     <label for="editTitle">Project title</label>
     <input id="editTitle" maxlength="100">
-    <label for="editTopic">Project topic / description</label>
-    <textarea id="editTopic" maxlength="500" style="min-height:110px"></textarea>
-    <label for="editScript">Video script</label>
-    <textarea id="editScript" maxlength="100000" placeholder="Write your video script here..."></textarea>
+    <label for="editTopic">Project topic</label>
+    <textarea id="editTopic" maxlength="500" style="min-height:85px"></textarea>
+    <label for="editScript">Full video script</label>
+    <textarea id="editScript" maxlength="100000" style="min-height:190px" placeholder="Write your full narration or script here..."></textarea>
+
+    <div class="toolbar">
+      <div><h2 style="margin:0">Scene Production Planner</h2><small>Turn your script into an editable storyboard.</small></div>
+      <button id="generateButton">Generate scene breakdown</button>
+    </div>
+
+    <div class="stats" id="sceneStats">0 scenes • 0 seconds total</div>
+    <div id="sceneList"></div>
+
     <div class="actions">
-      <button id="saveButton">Save Project</button>
+      <button class="secondary" id="addSceneButton">+ Add scene</button>
+      <button id="saveButton">Save Project & Scene Plan</button>
       <button class="secondary" id="reloadButton">Discard changes</button>
       <button class="danger" id="deleteButton">Delete Project</button>
     </div>
     <div id="message"></div>
-    <p class="muted">Changes are stored locally on this computer.</p>
+    <p class="muted">Scene breakdown is generated locally using sentence grouping. Visual directions are editable starting suggestions, not AI-generated images or footage.</p>
   `;
 
   $("editTitle").value = project.title;
   $("editTopic").value = project.topic || "";
   $("editScript").value = project.script || "";
 
+  $("generateButton").addEventListener("click", () => {
+    const script = $("editScript").value.trim();
+    if (!script) return notify("Add a script before generating scenes.", true);
+    if (!confirm("Replace the current scene plan with a new breakdown from the script?")) return;
+    workingScenes = splitScript(script);
+    renderScenes();
+    notify("Draft scene breakdown created. Review and edit each scene, then save.");
+  });
+
+  $("addSceneButton").addEventListener("click", () => {
+    workingScenes.push({
+      id: makeId(),
+      narration: "",
+      visual: "",
+      onScreenText: "",
+      duration: 5
+    });
+    renderScenes();
+  });
+
   $("saveButton").addEventListener("click", saveProject);
   $("reloadButton").addEventListener("click", renderWorkspace);
   $("deleteButton").addEventListener("click", deleteProject);
+  renderScenes();
 }
 
 async function loadProjects() {
@@ -145,27 +323,25 @@ function selectProject(id) {
 }
 
 async function saveProject() {
-  const project = projects.find(p => p.id === selectedId);
-  if (!project) return;
-
   const button = $("saveButton");
   button.disabled = true;
 
   try {
     const updated = await api("/api/projects/" + encodeURIComponent(selectedId), {
-      method:"PUT",
-      body:JSON.stringify({
-        title:$("editTitle").value,
-        topic:$("editTopic").value,
-        script:$("editScript").value
+      method: "PUT",
+      body: JSON.stringify({
+        title: $("editTitle").value,
+        topic: $("editTopic").value,
+        script: $("editScript").value,
+        scenes: workingScenes
       })
     });
 
     projects = projects.map(p => p.id === updated.id ? updated : p);
     renderProjects();
-    message("Project, topic and script saved successfully.");
+    notify("Project, script and scene plan saved successfully.");
   } catch (error) {
-    message(error.message, true);
+    notify(error.message, true);
   } finally {
     button.disabled = false;
   }
@@ -178,7 +354,7 @@ async function deleteProject() {
     selectedId = null;
     await loadProjects();
   } catch (error) {
-    message(error.message, true);
+    notify(error.message, true);
   }
 }
 
@@ -186,10 +362,10 @@ $("newForm").addEventListener("submit", async event => {
   event.preventDefault();
   try {
     const project = await api("/api/projects", {
-      method:"POST",
-      body:JSON.stringify({
-        title:$("newTitle").value,
-        topic:$("newTopic").value
+      method: "POST",
+      body: JSON.stringify({
+        title: $("newTitle").value,
+        topic: $("newTopic").value
       })
     });
     $("newForm").reset();

@@ -30,7 +30,7 @@ function body(req) {
     let raw = "";
     req.on("data", chunk => {
       raw += chunk;
-      if (raw.length > 200000) {
+      if (raw.length > 2000000) {
         reject(new Error("Request too large"));
         req.destroy();
       }
@@ -48,7 +48,7 @@ const server = http.createServer(async (req, res) => {
 
   try {
     if (url.pathname === "/api/health") {
-      return send(res, 200, { status: "online", version: "0.2.0" });
+      return send(res, 200, { status: "online", version: "0.3.0" });
     }
 
     if (url.pathname === "/api/projects" && req.method === "GET") {
@@ -71,6 +71,7 @@ const server = http.createServer(async (req, res) => {
         title,
         topic,
         script: "",
+        scenes: [],
         createdAt: now,
         updatedAt: now
       };
@@ -94,16 +95,44 @@ const server = http.createServer(async (req, res) => {
         const title = String(input.title ?? projects[index].title).trim();
         const topic = String(input.topic ?? projects[index].topic).trim();
         const script = String(input.script ?? projects[index].script);
+        const scenes = input.scenes ?? projects[index].scenes ?? [];
 
         if (!title) return send(res, 400, { error: "Project title is required." });
         if (title.length > 100 || topic.length > 500 || script.length > 100000)
           return send(res, 400, { error: "One or more fields exceed their limits." });
+
+        if (!Array.isArray(scenes) || scenes.length > 300)
+          return send(res, 400, { error: "Invalid scene list." });
+
+        for (const scene of scenes) {
+          if (
+            !scene ||
+            typeof scene.id !== "string" ||
+            typeof scene.narration !== "string" ||
+            typeof scene.visual !== "string" ||
+            typeof scene.onScreenText !== "string" ||
+            !Number.isFinite(Number(scene.duration)) ||
+            Number(scene.duration) < 1 ||
+            Number(scene.duration) > 600
+          ) {
+            return send(res, 400, { error: "A scene contains invalid data." });
+          }
+
+          if (
+            scene.narration.length > 10000 ||
+            scene.visual.length > 5000 ||
+            scene.onScreenText.length > 1000
+          ) {
+            return send(res, 400, { error: "A scene field is too long." });
+          }
+        }
 
         projects[index] = {
           ...projects[index],
           title,
           topic,
           script,
+          scenes,
           updatedAt: new Date().toISOString()
         };
 
@@ -122,8 +151,13 @@ const server = http.createServer(async (req, res) => {
       const requested = url.pathname === "/" ? "index.html" : url.pathname.slice(1);
       const file = path.resolve(PUBLIC, requested);
 
-      if (!file.startsWith(PUBLIC + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile())
+      if (
+        !file.startsWith(PUBLIC + path.sep) ||
+        !fs.existsSync(file) ||
+        !fs.statSync(file).isFile()
+      ) {
         return send(res, 404, "Not found", "text/plain");
+      }
 
       const ext = path.extname(file);
       const types = {
@@ -132,13 +166,18 @@ const server = http.createServer(async (req, res) => {
         ".js": "text/javascript; charset=utf-8"
       };
 
-      return send(res, 200, fs.readFileSync(file), types[ext] || "application/octet-stream");
+      return send(
+        res,
+        200,
+        fs.readFileSync(file),
+        types[ext] || "application/octet-stream"
+      );
     }
 
     send(res, 404, { error: "Route not found." });
   } catch (error) {
     console.error(error);
-    send(res, 500, { error: error.message || "Server error." });
+    if (!res.headersSent) send(res, 500, { error: error.message || "Server error." });
   }
 });
 
