@@ -5,39 +5,49 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Chronicle AI Video Agent</title>
 <style>
-:root{color-scheme:dark;--bg:#0b1020;--panel:#141c30;--line:#26334c;--text:#eef2ff;--muted:#9aa8c1;--accent:#8b7cff}
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141c30;--line:#26334c;--text:#eef2ff;--muted:#9aa8c1;--accent:#8b7cff;--green:#62c99a}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px Arial,sans-serif}
 header{padding:22px 5%;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;align-items:center}
 h1{font-size:21px;margin:0}h2{font-size:18px;margin-top:0}h3{font-size:15px}
 small,.muted{color:var(--muted)}
-main{max-width:1400px;margin:30px auto;padding:0 20px;display:grid;grid-template-columns:300px minmax(0,1fr);gap:22px}
+main{max-width:1450px;margin:30px auto;padding:0 20px;display:grid;grid-template-columns:290px minmax(0,1fr);gap:22px}
 .panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px;min-width:0}
-input,textarea{width:100%;background:#0c1427;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:12px;margin:7px 0 15px;font:inherit}
-textarea{min-height:130px;resize:vertical;line-height:1.55}
+input,textarea,select{width:100%;background:#0c1427;border:1px solid var(--line);border-radius:8px;color:var(--text);padding:11px;margin:7px 0 15px;font:inherit}
+textarea{min-height:100px;resize:vertical;line-height:1.55}
 label{font-size:13px;color:#c4cee0}
 button{border:0;border-radius:8px;padding:10px 14px;background:var(--accent);color:white;font-weight:bold;cursor:pointer}
-button.secondary{background:#27344d}button.danger{background:#8e3545}button:disabled{opacity:.5;cursor:not-allowed}
+button.secondary{background:#27344d}button.danger{background:#8e3545}
+button:disabled{opacity:.45;cursor:not-allowed}
 .project{padding:13px;border:1px solid var(--line);border-radius:9px;margin-top:10px;cursor:pointer}
 .project.active{border-color:var(--accent);background:#1b2340}
 .project strong,.project small{display:block;overflow-wrap:anywhere}
 .project small{margin-top:6px}
-.actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
-.toolbar{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap;margin:20px 0}
-.scene{border:1px solid var(--line);border-radius:12px;padding:16px;margin:14px 0;background:#10192c}
-.scene-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.actions,.toolbar,.scene-actions{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.toolbar{justify-content:space-between;margin:22px 0 14px}
+.scene{border:1px solid var(--line);border-radius:12px;padding:17px;margin:15px 0;background:#10192c}
+.scene-top{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:15px}
 .scene-top strong{font-size:14px}
-.scene-actions{display:flex;gap:6px}
 .scene-actions button{padding:7px 10px;font-size:12px}
-.scene-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
+.scene-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 15px}
 .scene textarea{min-height:95px}
+.scene textarea.prompt{min-height:115px}
 .scene .short{min-height:65px}
+.stats{display:flex;gap:18px;flex-wrap:wrap;color:var(--muted);font-size:13px;margin:12px 0}
+.timeline{background:#0c1427;border:1px solid var(--line);border-radius:10px;padding:15px;margin:15px 0}
+.timeline-row{display:grid;grid-template-columns:65px 1fr 95px;gap:10px;align-items:center;margin:10px 0;font-size:12px}
+.track{height:12px;background:#26334c;border-radius:20px;overflow:hidden}
+.track-fill{height:100%;background:var(--accent);border-radius:20px}
+.asset-box{border:1px solid var(--line);border-radius:9px;padding:12px;margin:5px 0 15px}
+.asset-items{display:flex;gap:15px;flex-wrap:wrap;margin-top:10px}
+.asset-items label{display:flex;align-items:center;gap:6px}
+.asset-items input{width:auto;margin:0;accent-color:var(--accent)}
 .empty{color:var(--muted);padding:25px 0}
-#message{margin-top:12px;color:#a9e5c0;min-height:20px}
-.stats{display:flex;gap:20px;flex-wrap:wrap;color:var(--muted);font-size:13px}
+#message{margin-top:12px;color:var(--green);min-height:20px}
 hr{border:0;border-top:1px solid var(--line);margin:22px 0}
+.tag{font-size:11px;background:#27344d;color:#cdd5e7;padding:5px 8px;border-radius:20px}
 @media(max-width:850px){main{grid-template-columns:1fr}}
-@media(max-width:600px){.scene-grid{grid-template-columns:1fr}}
+@media(max-width:600px){.scene-grid{grid-template-columns:1fr}.timeline-row{grid-template-columns:55px 1fr 75px}}
 </style>
 </head>
 <body>
@@ -71,6 +81,19 @@ let projects = [];
 let selectedId = null;
 let workingScenes = [];
 
+const shotTypes = [
+  "Establishing shot","Wide shot","Medium shot","Close-up",
+  "Extreme close-up","Aerial shot","Over-the-shoulder",
+  "POV shot","Tracking shot","Static shot","Montage","Detail shot"
+];
+
+const movements = [
+  "Static","Slow push-in","Pull-out","Pan left","Pan right",
+  "Tilt up","Tilt down","Tracking left","Tracking right",
+  "Dolly forward","Dolly backward","Crane up","Crane down",
+  "Orbit","Handheld","Zoom in","Zoom out"
+];
+
 async function api(url, options = {}) {
   const response = await fetch(url, {
     ...options,
@@ -85,13 +108,77 @@ function notify(text, error = false) {
   const el = $("message");
   if (!el) return;
   el.textContent = text;
-  el.style.color = error ? "#ff9caa" : "#a9e5c0";
+  el.style.color = error ? "#ff9caa" : "#62c99a";
+}
+
+function selectedProject() {
+  return projects.find(p => p.id === selectedId);
+}
+
+function makeId() {
+  return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random();
+}
+
+function estimateDuration(text) {
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return Math.max(4, Math.ceil(words / 2.4));
+}
+
+function normalizeScene(scene) {
+  return {
+    id: scene.id || makeId(),
+    narration: scene.narration || "",
+    visual: scene.visual || "",
+    onScreenText: scene.onScreenText || "",
+    duration: Math.max(1, Math.min(600, Number(scene.duration) || 5)),
+    shotType: scene.shotType || "Establishing shot",
+    cameraMovement: scene.cameraMovement || "Static",
+    imagePrompt: scene.imagePrompt || "",
+    videoPrompt: scene.videoPrompt || "",
+    assets: {
+      voiceover: !!scene.assets?.voiceover,
+      visual: !!scene.assets?.visual,
+      music: !!scene.assets?.music,
+      sfx: !!scene.assets?.sfx
+    }
+  };
 }
 
 function escapeHtml(value) {
   return String(value ?? "").replace(/[&<>"']/g, c => ({
     "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"
   })[c]);
+}
+
+function safeFilename(value) {
+  return String(value || "chronicle-project")
+    .replace(/[^a-z0-9-_]+/gi, "-")
+    .replace(/^-+|-+$/g, "")
+    .toLowerCase() || "chronicle-project";
+}
+
+function formatTime(seconds) {
+  const total = Math.max(0, Math.round(seconds));
+  const mins = Math.floor(total / 60);
+  const secs = total % 60;
+  return String(mins).padStart(2,"0") + ":" + String(secs).padStart(2,"0");
+}
+
+function timelineData() {
+  let cursor = 0;
+  return workingScenes.map((scene, index) => {
+    const start = cursor;
+    const duration = Math.max(1, Number(scene.duration) || 1);
+    cursor += duration;
+    return {
+      ...scene,
+      sceneNumber: index + 1,
+      startSeconds: start,
+      endSeconds: cursor,
+      startTime: formatTime(start),
+      endTime: formatTime(cursor)
+    };
+  });
 }
 
 function renderProjects() {
@@ -116,19 +203,6 @@ function renderProjects() {
   });
 }
 
-function selectedProject() {
-  return projects.find(p => p.id === selectedId);
-}
-
-function makeId() {
-  return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random();
-}
-
-function estimateDuration(text) {
-  const words = text.trim().split(/\s+/).filter(Boolean).length;
-  return Math.max(4, Math.ceil(words / 2.4));
-}
-
 function splitScript(script) {
   const sentences = script.match(/[^.!?]+[.!?]+|[^.!?]+$/g) || [];
   const clean = sentences.map(s => s.trim()).filter(Boolean);
@@ -138,28 +212,81 @@ function splitScript(script) {
     groups.push(clean.slice(i, i + 2).join(" "));
   }
 
-  return groups.map((narration, index) => ({
+  return groups.map(narration => normalizeScene({
     id: makeId(),
     narration,
-    visual: "Plan the visuals for this narration: " + narration,
+    visual: "Describe the setting, subject, action, lighting and atmosphere for this narration.",
     onScreenText: "",
-    duration: estimateDuration(narration)
+    duration: estimateDuration(narration),
+    shotType: "Establishing shot",
+    cameraMovement: "Slow push-in",
+    imagePrompt: "",
+    videoPrompt: "",
+    assets: {voiceover:false,visual:false,music:false,sfx:false}
   }));
 }
 
-function sceneField(label, key, value, isShort = false) {
+function createField(label, key, value, options = {}) {
   const wrapper = document.createElement("div");
   const lab = document.createElement("label");
   lab.textContent = label;
-  const area = document.createElement("textarea");
-  area.className = isShort ? "short" : "";
-  area.value = value ?? "";
+  const area = document.createElement(options.select ? "select" : "textarea");
+
+  if (options.select) {
+    options.select.forEach(item => {
+      const option = document.createElement("option");
+      option.value = item;
+      option.textContent = item;
+      area.appendChild(option);
+    });
+    area.value = value || options.select[0];
+  } else {
+    area.value = value ?? "";
+    if (options.short) area.className = "short";
+    if (options.prompt) area.className = "prompt";
+    area.placeholder = options.placeholder || "";
+  }
+
   area.addEventListener("input", () => {
     const scene = workingScenes.find(s => s.id === wrapper.dataset.sceneId);
     if (scene) scene[key] = area.value;
   });
+  area.addEventListener("change", () => {
+    const scene = workingScenes.find(s => s.id === wrapper.dataset.sceneId);
+    if (scene) scene[key] = area.value;
+  });
+
   wrapper.append(lab, area);
   return wrapper;
+}
+
+function renderTimeline() {
+  const container = $("timeline");
+  const rows = timelineData();
+  const total = rows.reduce((sum, scene) => sum + Number(scene.duration), 0);
+  container.innerHTML = "";
+
+  if (!rows.length) {
+    container.innerHTML = '<p class="empty">Your scene timeline will appear here.</p>';
+    return;
+  }
+
+  rows.forEach(scene => {
+    const row = document.createElement("div");
+    row.className = "timeline-row";
+    const name = document.createElement("strong");
+    name.textContent = "Scene " + scene.sceneNumber;
+    const track = document.createElement("div");
+    track.className = "track";
+    const fill = document.createElement("div");
+    fill.className = "track-fill";
+    fill.style.width = Math.max(2, Number(scene.duration) / total * 100) + "%";
+    track.appendChild(fill);
+    const time = document.createElement("span");
+    time.textContent = scene.startTime + "–" + scene.endTime;
+    row.append(name, track, time);
+    container.appendChild(row);
+  });
 }
 
 function renderScenes() {
@@ -170,76 +297,131 @@ function renderScenes() {
     container.innerHTML = '<p class="empty">No scenes yet. Generate a breakdown from your script or add a scene manually.</p>';
   }
 
-  workingScenes.forEach((scene, index) => {
+  workingScenes.forEach((rawScene, index) => {
+    const scene = normalizeScene(rawScene);
+    workingScenes[index] = scene;
+
     const card = document.createElement("article");
     card.className = "scene";
 
     const top = document.createElement("div");
     top.className = "scene-top";
-
     const heading = document.createElement("strong");
-    heading.textContent = "SCENE " + String(index + 1).padStart(2, "0");
+    heading.textContent = "SCENE " + String(index + 1).padStart(2,"0");
+
+    const timing = document.createElement("span");
+    timing.className = "tag";
+    const timelineScene = timelineData()[index];
+    timing.textContent = timelineScene.startTime + " – " + timelineScene.endTime;
 
     const controls = document.createElement("div");
     controls.className = "scene-actions";
 
-    function actionButton(text, title, callback, disabled = false) {
+    function actionButton(text, callback, disabled = false) {
       const button = document.createElement("button");
       button.className = "secondary";
       button.textContent = text;
-      button.title = title;
       button.disabled = disabled;
       button.addEventListener("click", callback);
       controls.appendChild(button);
     }
 
-    actionButton("↑", "Move scene up", () => moveScene(index, -1), index === 0);
-    actionButton("↓", "Move scene down", () => moveScene(index, 1), index === workingScenes.length - 1);
-    actionButton("Delete", "Delete scene", () => {
+    actionButton("↑", () => moveScene(index,-1), index === 0);
+    actionButton("↓", () => moveScene(index,1), index === workingScenes.length - 1);
+    actionButton("Delete", () => {
       if (confirm("Delete this scene?")) {
-        workingScenes.splice(index, 1);
+        workingScenes.splice(index,1);
         renderScenes();
       }
     });
 
-    top.append(heading, controls);
+    const left = document.createElement("div");
+    left.className = "scene-actions";
+    left.append(heading,timing);
+    top.append(left,controls);
 
     const grid = document.createElement("div");
     grid.className = "scene-grid";
 
-    const narration = sceneField("Narration / voiceover", "narration", scene.narration);
-    const visual = sceneField("Visual direction", "visual", scene.visual);
-    const screenText = sceneField("On-screen text", "onScreenText", scene.onScreenText, true);
-    const durationWrap = document.createElement("div");
-    const durationLabel = document.createElement("label");
-    durationLabel.textContent = "Duration (seconds)";
-    const duration = document.createElement("input");
-    duration.type = "number";
-    duration.min = "1";
-    duration.max = "600";
-    duration.value = scene.duration;
-    duration.addEventListener("input", () => {
-      scene.duration = Math.max(1, Math.min(600, Number(duration.value) || 1));
-    });
-    durationWrap.append(durationLabel, duration);
+    const fields = [
+      createField("Narration / voiceover","narration",scene.narration),
+      createField("Visual direction","visual",scene.visual),
+      createField("On-screen text","onScreenText",scene.onScreenText,{short:true}),
+      createField("Shot type","shotType",scene.shotType,{select:shotTypes}),
+      createField("Camera movement","cameraMovement",scene.cameraMovement,{select:movements}),
+      createField("Image generation prompt","imagePrompt",scene.imagePrompt,{prompt:true,placeholder:"Describe the still image to generate..."}),
+      createField("Video generation prompt","videoPrompt",scene.videoPrompt,{prompt:true,placeholder:"Describe motion, action, camera movement and duration..."})
+    ];
 
-    [narration, visual, screenText, durationWrap].forEach(field => {
+    fields.forEach(field => {
       field.dataset.sceneId = scene.id;
       grid.appendChild(field);
     });
 
-    card.append(top, grid);
+    const durationWrap = document.createElement("div");
+    const durationLabel = document.createElement("label");
+    durationLabel.textContent = "Duration (seconds)";
+    const durationInput = document.createElement("input");
+    durationInput.type = "number";
+    durationInput.min = "1";
+    durationInput.max = "600";
+    durationInput.value = scene.duration;
+    durationInput.addEventListener("input", () => {
+      scene.duration = Math.max(1,Math.min(600,Number(durationInput.value)||1));
+      renderTimeline();
+      const updated = timelineData()[index];
+      timing.textContent = updated.startTime + " – " + updated.endTime;
+      document.getElementById("sceneStats").textContent = getStats();
+    });
+    durationWrap.append(durationLabel,durationInput);
+    grid.appendChild(durationWrap);
+
+    const assetBox = document.createElement("div");
+    assetBox.className = "asset-box";
+    const assetTitle = document.createElement("strong");
+    assetTitle.textContent = "Asset checklist";
+    const assetItems = document.createElement("div");
+    assetItems.className = "asset-items";
+
+    const assetLabels = [
+      ["voiceover","Voiceover"],
+      ["visual","Visual asset"],
+      ["music","Music"],
+      ["sfx","Sound effects"]
+    ];
+
+    assetLabels.forEach(([key,label]) => {
+      const wrapper = document.createElement("label");
+      const checkbox = document.createElement("input");
+      checkbox.type = "checkbox";
+      checkbox.checked = !!scene.assets[key];
+      checkbox.addEventListener("change", () => {
+        scene.assets[key] = checkbox.checked;
+      });
+      const text = document.createElement("span");
+      text.textContent = label;
+      wrapper.append(checkbox,text);
+      assetItems.appendChild(wrapper);
+    });
+
+    assetBox.append(assetTitle,assetItems);
+    card.append(top,grid,assetBox);
     container.appendChild(card);
   });
 
-  const total = workingScenes.reduce((sum, s) => sum + (Number(s.duration) || 0), 0);
-  $("sceneStats").textContent = `${workingScenes.length} scenes • ${total} seconds total`;
+  renderTimeline();
+  $("sceneStats").textContent = getStats();
 }
 
-function moveScene(index, direction) {
+function getStats() {
+  const total = workingScenes.reduce((sum,s) => sum + (Number(s.duration)||0),0);
+  return `${workingScenes.length} scenes • ${total} seconds • ${formatTime(total)} total runtime`;
+}
+
+function moveScene(index,direction) {
   const target = index + direction;
   if (target < 0 || target >= workingScenes.length) return;
-  [workingScenes[index], workingScenes[target]] = [workingScenes[target], workingScenes[index]];
+  [workingScenes[index],workingScenes[target]] = [workingScenes[target],workingScenes[index]];
   renderScenes();
 }
 
@@ -251,62 +433,72 @@ function renderWorkspace() {
     return;
   }
 
-  workingScenes = JSON.parse(JSON.stringify(project.scenes || []));
+  workingScenes = (project.scenes || []).map(normalizeScene);
   $("workspace").className = "";
   $("workspace").innerHTML = `
     <h2>Project Details</h2>
     <label for="editTitle">Project title</label>
     <input id="editTitle" maxlength="100">
     <label for="editTopic">Project topic</label>
-    <textarea id="editTopic" maxlength="500" style="min-height:85px"></textarea>
+    <textarea id="editTopic" maxlength="500" style="min-height:75px"></textarea>
     <label for="editScript">Full video script</label>
-    <textarea id="editScript" maxlength="100000" style="min-height:190px" placeholder="Write your full narration or script here..."></textarea>
+    <textarea id="editScript" maxlength="100000" style="min-height:170px" placeholder="Write your full narration or script here..."></textarea>
 
     <div class="toolbar">
-      <div><h2 style="margin:0">Scene Production Planner</h2><small>Turn your script into an editable storyboard.</small></div>
+      <div><h2 style="margin:0">Production Planner</h2><small>Plan every scene before rendering.</small></div>
       <button id="generateButton">Generate scene breakdown</button>
     </div>
 
-    <div class="stats" id="sceneStats">0 scenes • 0 seconds total</div>
+    <div class="stats" id="sceneStats"></div>
+
+    <div class="timeline">
+      <strong>Video timeline</strong>
+      <div id="timeline"></div>
+    </div>
+
+    <h3>Scene breakdown</h3>
     <div id="sceneList"></div>
 
     <div class="actions">
       <button class="secondary" id="addSceneButton">+ Add scene</button>
-      <button id="saveButton">Save Project & Scene Plan</button>
+      <button class="secondary" id="exportJsonButton">Export JSON</button>
+      <button class="secondary" id="exportCsvButton">Export CSV</button>
+      <button id="saveButton">Save Project & Plan</button>
       <button class="secondary" id="reloadButton">Discard changes</button>
       <button class="danger" id="deleteButton">Delete Project</button>
     </div>
     <div id="message"></div>
-    <p class="muted">Scene breakdown is generated locally using sentence grouping. Visual directions are editable starting suggestions, not AI-generated images or footage.</p>
+    <p class="muted">Exports contain your project details, scene timing, shot directions, prompts and asset checklist. Exporting does not generate media files.</p>
   `;
 
   $("editTitle").value = project.title;
   $("editTopic").value = project.topic || "";
   $("editScript").value = project.script || "";
 
-  $("generateButton").addEventListener("click", () => {
+  $("generateButton").addEventListener("click",() => {
     const script = $("editScript").value.trim();
-    if (!script) return notify("Add a script before generating scenes.", true);
-    if (!confirm("Replace the current scene plan with a new breakdown from the script?")) return;
+    if (!script) return notify("Add a script before generating scenes.",true);
+    if (!confirm("Replace the current scene plan with a new breakdown?")) return;
     workingScenes = splitScript(script);
     renderScenes();
-    notify("Draft scene breakdown created. Review and edit each scene, then save.");
+    notify("Draft breakdown created. Review the shots and prompts before saving.");
   });
 
-  $("addSceneButton").addEventListener("click", () => {
-    workingScenes.push({
-      id: makeId(),
-      narration: "",
-      visual: "",
-      onScreenText: "",
-      duration: 5
-    });
+  $("addSceneButton").addEventListener("click",() => {
+    workingScenes.push(normalizeScene({
+      id:makeId(),narration:"",visual:"",onScreenText:"",
+      duration:5,shotType:"Establishing shot",cameraMovement:"Static",
+      imagePrompt:"",videoPrompt:"",
+      assets:{voiceover:false,visual:false,music:false,sfx:false}
+    }));
     renderScenes();
   });
 
-  $("saveButton").addEventListener("click", saveProject);
-  $("reloadButton").addEventListener("click", renderWorkspace);
-  $("deleteButton").addEventListener("click", deleteProject);
+  $("saveButton").addEventListener("click",saveProject);
+  $("reloadButton").addEventListener("click",renderWorkspace);
+  $("deleteButton").addEventListener("click",deleteProject);
+  $("exportJsonButton").addEventListener("click",exportJson);
+  $("exportCsvButton").addEventListener("click",exportCsv);
   renderScenes();
 }
 
@@ -328,50 +520,142 @@ async function saveProject() {
 
   try {
     const updated = await api("/api/projects/" + encodeURIComponent(selectedId), {
-      method: "PUT",
-      body: JSON.stringify({
-        title: $("editTitle").value,
-        topic: $("editTopic").value,
-        script: $("editScript").value,
-        scenes: workingScenes
+      method:"PUT",
+      body:JSON.stringify({
+        title:$("editTitle").value,
+        topic:$("editTopic").value,
+        script:$("editScript").value,
+        scenes:workingScenes.map(normalizeScene)
       })
     });
 
     projects = projects.map(p => p.id === updated.id ? updated : p);
     renderProjects();
-    notify("Project, script and scene plan saved successfully.");
+    notify("Project and complete production plan saved.");
   } catch (error) {
-    notify(error.message, true);
+    notify(error.message,true);
   } finally {
     button.disabled = false;
   }
 }
 
+function downloadFile(filename,content,type) {
+  const blob = new Blob([content],{type});
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  URL.revokeObjectURL(url);
+}
+
+function exportJson() {
+  const project = selectedProject();
+  if (!project) return;
+  const plan = {
+    format:"Chronicle AI Production Plan",
+    formatVersion:1,
+    exportedAt:new Date().toISOString(),
+    project:{
+      id:project.id,
+      title:$("editTitle").value,
+      topic:$("editTopic").value,
+      script:$("editScript").value
+    },
+    totalDurationSeconds:timelineData().reduce((sum,s)=>sum+Number(s.duration),0),
+    scenes:timelineData().map(normalizeSceneWithTiming)
+  };
+
+  downloadFile(
+    safeFilename($("editTitle").value)+"-production-plan.json",
+    JSON.stringify(plan,null,2),
+    "application/json"
+  );
+  notify("JSON production plan exported.");
+}
+
+function normalizeSceneWithTiming(scene) {
+  return {
+    sceneNumber:scene.sceneNumber,
+    id:scene.id,
+    startSeconds:scene.startSeconds,
+    endSeconds:scene.endSeconds,
+    startTime:scene.startTime,
+    endTime:scene.endTime,
+    duration:Number(scene.duration),
+    narration:scene.narration,
+    visual:scene.visual,
+    onScreenText:scene.onScreenText,
+    shotType:scene.shotType,
+    cameraMovement:scene.cameraMovement,
+    imagePrompt:scene.imagePrompt,
+    videoPrompt:scene.videoPrompt,
+    assets:scene.assets
+  };
+}
+
+function csvCell(value) {
+  const text = String(value ?? "");
+  return '"' + text.replace(/"/g,'""') + '"';
+}
+
+function exportCsv() {
+  const project = selectedProject();
+  if (!project) return;
+  const rows = [
+    ["Scene","Start","End","Duration seconds","Narration","Visual direction",
+     "On-screen text","Shot type","Camera movement","Image prompt","Video prompt",
+     "Voiceover ready","Visual ready","Music ready","SFX ready"]
+  ];
+
+  timelineData().forEach(scene => {
+    rows.push([
+      scene.sceneNumber,scene.startTime,scene.endTime,scene.duration,
+      scene.narration,scene.visual,scene.onScreenText,scene.shotType,
+      scene.cameraMovement,scene.imagePrompt,scene.videoPrompt,
+      scene.assets.voiceover ? "Yes":"No",
+      scene.assets.visual ? "Yes":"No",
+      scene.assets.music ? "Yes":"No",
+      scene.assets.sfx ? "Yes":"No"
+    ]);
+  });
+
+  const csv = "\uFEFF" + rows.map(row=>row.map(csvCell).join(",")).join("\r\n");
+  downloadFile(
+    safeFilename($("editTitle").value)+"-scene-plan.csv",
+    csv,
+    "text/csv;charset=utf-8"
+  );
+  notify("CSV scene plan exported.");
+}
+
 async function deleteProject() {
   if (!confirm("Permanently delete this project?")) return;
   try {
-    await api("/api/projects/" + encodeURIComponent(selectedId), {method:"DELETE"});
+    await api("/api/projects/"+encodeURIComponent(selectedId),{method:"DELETE"});
     selectedId = null;
     await loadProjects();
-  } catch (error) {
-    notify(error.message, true);
+  } catch(error) {
+    notify(error.message,true);
   }
 }
 
-$("newForm").addEventListener("submit", async event => {
+$("newForm").addEventListener("submit",async event=>{
   event.preventDefault();
   try {
-    const project = await api("/api/projects", {
-      method: "POST",
-      body: JSON.stringify({
-        title: $("newTitle").value,
-        topic: $("newTopic").value
+    const project = await api("/api/projects",{
+      method:"POST",
+      body:JSON.stringify({
+        title:$("newTitle").value,
+        topic:$("newTopic").value
       })
     });
     $("newForm").reset();
     await loadProjects();
     selectProject(project.id);
-  } catch (error) {
+  } catch(error) {
     alert(error.message);
   }
 });
@@ -381,7 +665,7 @@ async function start() {
     await api("/api/health");
     $("status").textContent = "● Local server online";
     await loadProjects();
-  } catch (error) {
+  } catch(error) {
     $("status").textContent = "Server connection failed";
     $("projects").textContent = error.message;
   }
