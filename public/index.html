@@ -1,0 +1,236 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chronicle AI — Video Studio</title>
+<style>
+:root {
+  color-scheme: dark;
+  --bg:#0b0d12; --panel:#131722; --border:#252b38;
+  --muted:#929bad; --text:#eef1f8; --accent:#9b87ff;
+}
+* { box-sizing:border-box }
+body {
+  margin:0; background:var(--bg); color:var(--text);
+  font:14px/1.5 Inter,Segoe UI,sans-serif;
+}
+header {
+  height:70px; padding:0 5%; display:flex; align-items:center;
+  justify-content:space-between; border-bottom:1px solid var(--border);
+}
+.brand { font-size:18px; font-weight:750; letter-spacing:-.5px }
+.brand span { color:var(--accent) }
+.status { color:#69d9a0; font-size:12px }
+main { max-width:1100px; margin:55px auto; padding:0 24px }
+.eyebrow { color:var(--accent); text-transform:uppercase; letter-spacing:2px; font-size:11px }
+h1 { font-size:36px; margin:8px 0 }
+.subtitle { color:var(--muted); margin-bottom:35px }
+.layout { display:grid; grid-template-columns:1fr 1.3fr; gap:20px }
+.panel {
+  background:var(--panel); border:1px solid var(--border);
+  border-radius:13px; padding:22px; min-width:0;
+}
+h2 { font-size:16px; margin:0 0 18px }
+label { display:block; color:var(--muted); margin:15px 0 7px; font-size:12px }
+input,textarea {
+  width:100%; background:#0c1018; border:1px solid var(--border);
+  border-radius:8px; padding:12px; color:var(--text);
+  font:inherit; outline:none;
+}
+input:focus,textarea:focus { border-color:var(--accent) }
+textarea { resize:vertical; min-height:210px }
+button {
+  background:var(--accent); color:#100d1d; border:0;
+  border-radius:8px; padding:11px 16px; font-weight:700;
+  cursor:pointer; margin-top:14px;
+}
+button:hover { filter:brightness(1.12) }
+button.secondary { background:#272d3c; color:var(--text) }
+button.danger { background:#46252d; color:#ffb4c0 }
+.projects { display:flex; flex-direction:column; gap:9px }
+.project {
+  background:#0e121b; border:1px solid var(--border);
+  border-radius:9px; padding:13px; cursor:pointer;
+}
+.project.active { border-color:var(--accent) }
+.project strong { display:block; margin-bottom:4px }
+.project small { color:var(--muted) }
+.actions { display:flex; gap:8px; flex-wrap:wrap }
+.actions button { margin-top:10px }
+.empty { color:var(--muted); padding:22px 0 }
+#message { color:var(--muted); min-height:22px; margin-top:10px }
+.editor { margin-top:20px }
+.editor-head { display:flex; justify-content:space-between; align-items:center; gap:10px }
+.editor-head h2 { margin:0 }
+footer { color:var(--muted); text-align:center; padding:35px }
+@media(max-width:750px) {
+  .layout { grid-template-columns:1fr }
+  main { margin:30px auto }
+  h1 { font-size:28px }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">CHRONICLE <span>AI</span></div>
+  <div class="status">● Local system</div>
+</header>
+
+<main>
+  <div class="eyebrow">Independent video production workspace</div>
+  <h1>Your stories. Your studio.</h1>
+  <p class="subtitle">Create projects, develop scripts and organize your video production.</p>
+
+  <div class="layout">
+    <section class="panel">
+      <h2>New project</h2>
+      <form id="createForm">
+        <label for="title">Project name</label>
+        <input id="title" required maxlength="100" placeholder="e.g. The Lost City of Atlantis">
+        <label for="topic">Topic or brief</label>
+        <textarea id="topic" style="min-height:100px" maxlength="500" placeholder="What is this video about?"></textarea>
+        <button type="submit">+ Create project</button>
+      </form>
+      <div id="message"></div>
+      <hr style="border:0;border-top:1px solid var(--border);margin:20px 0">
+      <h2>Your projects</h2>
+      <div id="projects" class="projects">
+        <div class="empty">Loading projects...</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="editor-head">
+        <h2>Story workspace</h2>
+        <span id="editorStatus" class="status">No project selected</span>
+      </div>
+      <div id="editorEmpty" class="empty">
+        Create a project or select one from your project list to begin writing.
+      </div>
+      <div id="editor" hidden>
+        <label for="script">Video script</label>
+        <textarea id="script" placeholder="Start writing your story here..."></textarea>
+        <div class="actions">
+          <button id="saveScript">Save script</button>
+          <button id="deleteProject" class="danger">Delete project</button>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+<footer>Chronicle AI Video Agent · Version 0.1.0 · Local development</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+let projects = [];
+let selectedId = null;
+
+async function api(url, options = {}) {
+  const response = await fetch(url, {
+    ...options,
+    headers: { "Content-Type": "application/json", ...options.headers }
+  });
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || "Request failed");
+  return data;
+}
+
+function showMessage(text) { $("message").textContent = text; }
+
+async function loadProjects() {
+  projects = await api("/api/projects");
+  renderProjects();
+  if (selectedId) {
+    const current = projects.find(p => p.id === selectedId);
+    if (current) selectProject(current);
+    else clearEditor();
+  }
+}
+
+function renderProjects() {
+  const container = $("projects");
+  container.replaceChildren();
+
+  if (!projects.length) {
+    const empty = document.createElement("div");
+    empty.className = "empty";
+    empty.textContent = "No projects yet. Create your first one.";
+    container.append(empty);
+    return;
+  }
+
+  projects.forEach(project => {
+    const item = document.createElement("div");
+    item.className = "project" + (project.id === selectedId ? " active" : "");
+    const title = document.createElement("strong");
+    title.textContent = project.title;
+    const date = document.createElement("small");
+    date.textContent = new Date(project.updatedAt).toLocaleString();
+    item.append(title, date);
+    item.addEventListener("click", () => selectProject(project));
+    container.append(item);
+  });
+}
+
+function selectProject(project) {
+  selectedId = project.id;
+  $("editorEmpty").hidden = true;
+  $("editor").hidden = false;
+  $("script").value = project.script || "";
+  $("editorStatus").textContent = "Editing project";
+  renderProjects();
+}
+
+function clearEditor() {
+  selectedId = null;
+  $("editorEmpty").hidden = false;
+  $("editor").hidden = true;
+  $("editorStatus").textContent = "No project selected";
+  renderProjects();
+}
+
+$("createForm").addEventListener("submit", async event => {
+  event.preventDefault();
+  try {
+    const project = await api("/api/projects", {
+      method: "POST",
+      body: JSON.stringify({
+        title: $("title").value,
+        topic: $("topic").value
+      })
+    });
+    $("title").value = "";
+    $("topic").value = "";
+    await loadProjects();
+    selectProject(project);
+    showMessage("Project created successfully.");
+  } catch (error) { showMessage(error.message); }
+});
+
+$("saveScript").addEventListener("click", async () => {
+  if (!selectedId) return;
+  try {
+    await api("/api/projects/" + selectedId, {
+      method: "PUT",
+      body: JSON.stringify({ script: $("script").value })
+    });
+    await loadProjects();
+    showMessage("Script saved successfully.");
+  } catch (error) { showMessage(error.message); }
+});
+
+$("deleteProject").addEventListener("click", async () => {
+  if (!selectedId || !confirm("Permanently delete this project?")) return;
+  try {
+    await api("/api/projects/" + selectedId, { method: "DELETE" });
+    clearEditor();
+    await loadProjects();
+    showMessage("Project deleted.");
+  } catch (error) { showMessage(error.message); }
+});
+
+loadProjects().catch(error => showMessage(error.message));
+</script>
+</body>
+</html>

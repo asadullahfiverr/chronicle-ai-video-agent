@@ -1,0 +1,14 @@
+﻿{
+  "name": "chronicle-ai-video-agent",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Independent AI-powered video creation and automation platform",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}
